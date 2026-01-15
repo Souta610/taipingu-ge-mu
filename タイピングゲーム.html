@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ことわざタイピング - GAME MODE</title>
+<style>
+:root{
+  --bg1:#0b0f2b; --bg2:#1b1450;
+  --neon:#7cf6ff; --pink:#ff4fd8; --yellow:#ffd84d;
+  --ok:#2cff8f; --ng:#ff3b3b;
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0; font-family: "Segoe UI", system-ui, sans-serif; color:#e9f0ff;}
+body{
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #2a2cff22, transparent 40%),
+    radial-gradient(800px 500px at 90% 10%, #ff4fd822, transparent 45%),
+    linear-gradient(180deg, var(--bg2), var(--bg1));
+}
+.wrap{
+  max-width:900px; margin:24px auto; padding:18px;
+  background: linear-gradient(180deg, #0f153a, #0a0f2b);
+  border-radius:18px;
+  border:1px solid #2b3cff55;
+  box-shadow: 0 20px 60px #00000088, inset 0 0 0 1px #ffffff10;
+}
+.header{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.title{
+  font-weight:900; letter-spacing:.06em; text-shadow: 0 0 12px #7cf6ff66;
+}
+.hud{
+  display:grid; grid-template-columns:1fr 1fr auto; gap:12px; align-items:center;
+}
+.panel{
+  background: linear-gradient(180deg, #0d1340, #0a1033);
+  border:1px solid #2b3cff55; border-radius:12px; padding:10px 12px;
+  box-shadow: inset 0 0 0 1px #ffffff08;
+}
+.score{
+  font-size:20px; font-weight:800; color:var(--yellow);
+  text-shadow: 0 0 10px #ffd84d55;
+}
+.timer{
+  display:flex; flex-direction:column; gap:6px;
+}
+.timer .label{font-size:12px; color:#9fb3ff}
+.bar{
+  height:12px; background:#0b102f; border-radius:999px; overflow:hidden;
+  border:1px solid #2b3cff55;
+}
+.bar > i{
+  display:block; height:100%;
+  background: linear-gradient(90deg, #7cf6ff, #7a7cff);
+  width:100%; transition:width .2s linear;
+  box-shadow: 0 0 12px #7cf6ff88;
+}
+button{
+  background: linear-gradient(180deg, #2a2cff, #1a1fcc);
+  color:white; border:1px solid #7cf6ff66; border-radius:12px;
+  padding:10px 16px; cursor:pointer; font-weight:800; letter-spacing:.06em;
+  box-shadow: 0 0 16px #2a2cff66;
+}
+button:hover{filter:brightness(1.1)}
+.stage{
+  margin-top:16px; padding:18px; border-radius:16px;
+  background: linear-gradient(180deg, #0c1240, #0b0f2b);
+  border:1px solid #2b3cff55;
+  box-shadow: inset 0 0 0 1px #ffffff08;
+}
+.kana{ text-align:center; color:#9fb3ff; letter-spacing:.08em;}
+.kanji{ text-align:center; font-size:28px; margin:6px 0; font-weight:900;}
+.romaji{ text-align:center; color:#9aa6ff; margin-bottom:10px;}
+.console{
+  margin-top:12px; position:relative;
+}
+input{
+  width:100%; padding:14px 14px; font-size:18px; letter-spacing:.08em;
+  color:#e9f0ff; background:#070b22; border:1px solid #2b3cff77;
+  border-radius:12px; outline:none;
+  box-shadow: inset 0 0 0 1px #ffffff10, 0 0 0 0 transparent;
+}
+input:focus{ box-shadow: inset 0 0 0 1px #7cf6ff55, 0 0 18px #7cf6ff44;}
+#status{
+  min-height:1.6em; text-align:center; margin-top:8px; font-weight:700;
+}
+.ok{color:var(--ok); text-shadow:0 0 10px #2cff8f66}
+.wrong{color:var(--ng); text-shadow:0 0 10px #ff3b3b66}
+.flash{
+  animation: flash .18s linear 1;
+}
+@keyframes flash{
+  from{box-shadow: 0 0 0 0 #ff3b3b;}
+  to{box-shadow: 0 0 40px 10px #ff3b3b44;}
+}
+.footer{
+  margin-top:12px; display:flex; justify-content:space-between; color:#9fb3ff; font-size:12px;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="title">ことわざタイピング <span style="color:#7cf6ff">GAME MODE</span></div>
+    <div class="hud">
+      <div class="panel score" id="score">SCORE: 0</div>
+      <div class="panel timer">
+        <div class="label">TIME</div>
+        <div class="bar"><i id="timebar"></i></div>
+      </div>
+      <button id="start">START</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kana" id="kana">—</div>
+    <div class="kanji" id="kanji">—</div>
+    <div class="romaji" id="romaji">—</div>
+
+    <div class="console">
+      <input id="input" type="text" placeholder="ローマ字で入力（空白なし）" disabled>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="footer">
+    <div>✔ 異表記対応 / 助詞は厳密（wo, ha）</div>
+    <div>© Typing Game</div>
+  </div>
+</div>
+
+<script>
+/* =========================
+   ことわざデータ
+   ========================= */
+const PROBLEMS = [
+  {kanji:"石の上にも三年", kana:"いしのうえにもさんねん"},
+  {kanji:"継続は力なり", kana:"けいぞくはちからなり"},
+  {kanji:"雨降って地固まる", kana:"あめふってじかたまる"},
+  {kanji:"百聞は一見に如かず", kana:"ひゃくぶんはいっけんにしかず"},
+  {kanji:"二兎を追う者は一兎をも得ず", kana:"にとうをおうものはいっとうをもえず"},
+  {kanji:"塵も積もれば山となる", kana:"ちりもつもればやまとなる"},
+  {kanji:"猿も木から落ちる", kana:"さるもきからおちる"},
+  {kanji:"七転び八起き", kana:"ななころびやおき"},
+  {kanji:"井の中の蛙大海を知らず", kana:"いのなかのかわずたいかいをしらず"},
+  {kanji:"情けは人の為ならず", kana:"なさけはひとのためならず"},
+];
+
+/* =========================
+   ローマ字生成（異表記対応）
+   ========================= */
+function buildRomajiVariants(kana){
+  const marked = kana
+    .replace(/を/g, "§WO§")
+    .replace(/は/g, "§HA§");
+
+  const map = {
+    "あ":["a"],"い":["i"],"う":["u"],"え":["e"],"お":["o"],
+    "か":["ka"],"き":["ki"],"く":["ku"],"け":["ke"],"こ":["ko"],
+    "さ":["sa"],"し":["shi","si"],"す":["su"],"せ":["se"],"そ":["so"],
+    "た":["ta"],"ち":["chi","ti"],"つ":["tsu","tu"],"て":["te"],"と":["to"],
+    "な":["na"],"に":["ni"],"ぬ":["nu"],"ね":["ne"],"の":["no"],
+    "は":["ha"],"ひ":["hi"],"ふ":["fu","hu"],"へ":["he"],"ほ":["ho"],
+    "ま":["ma"],"み":["mi"],"む":["mu"],"め":["me"],"も":["mo"],
+    "や":["ya"],"ゆ":["yu"],"よ":["yo"],
+    "ら":["ra"],"り":["ri"],"る":["ru"],"れ":["re"],"ろ":["ro"],
+    "わ":["wa"],"を":["wo"],"ん":["n","nn"],
+    "が":["ga"],"ぎ":["gi"],"ぐ":["gu"],"げ":["ge"],"ご":["go"],
+    "ざ":["za"],"じ":["ji","zi"],"ず":["zu"],"ぜ":["ze"],"ぞ":["zo"],
+    "だ":["da"],"で":["de"],"ど":["do"],
+    "ば":["ba"],"び":["bi"],"ぶ":["bu"],"べ":["be"],"ぼ":["bo"],
+    "ぱ":["pa"],"ぴ":["pi"],"ぷ":["pu"],"ぺ":["pe"],"ぽ":["po"],
+    "ゃ":["ya"],"ゅ":["yu"],"ょ":["yo"],
+    "ー":["-"]
+  };
+
+  function combine(base, small){
+    const combos = {
+      "きゃ":["kya"],"きゅ":["kyu"],"きょ":["kyo"],
+      "しゃ":["sha","sya"],"しゅ":["shu","syu"],"しょ":["sho","syo"],
+      "ちゃ":["cha","tya"],"ちゅ":["chu","tyu"],"ちょ":["cho","tyo"],
+      "にゃ":["nya"],"にゅ":["nyu"],"にょ":["nyo"],
+      "ひゃ":["hya"],"ひゅ":["hyu"],"ひょ":["hyo"],
+      "みゃ":["mya"],"みゅ":["myu"],"みょ":["myo"],
+      "りゃ":["rya"],"りゅ":["ryu"],"りょ":["ryo"],
+      "ぎゃ":["gya"],"ぎゅ":["gyu"],"ぎょ":["gyo"],
+      "じゃ":["ja","zya"],"じゅ":["ju","zyu"],"じょ":["jo","zyo"],
+      "びゃ":["bya"],"びゅ":["byu"],"びょ":["byo"],
+      "ぴゃ":["pya"],"ぴゅ":["pyu"],"ぴょ":["pyo"],
+    };
+    return combos[base+small];
+  }
+
+  let variants = [""];
+  for(let i=0;i<marked.length;i++){
+    if(marked.slice(i, i+4)==="§WO§"){ variants = variants.map(v=>v+"wo"); i+=3; continue; }
+    if(marked.slice(i, i+4)==="§HA§"){ variants = variants.map(v=>v+"ha"); i+=3; continue; }
+
+    const ch = marked[i];
+
+    if(ch==="っ"){
+      const next = marked[i+1];
+      const nextMap = map[next] || [];
+      const doubled = [];
+      for(const v of variants){
+        for(const nm of nextMap){
+          doubled.push(v + nm[0]);
+        }
+      }
+      variants = doubled; continue;
+    }
+
+    if(["ゃ","ゅ","ょ"].includes(marked[i+1])){
+      const comb = combine(ch, marked[i+1]);
+      if(comb){
+        const newv=[];
+        for(const v of variants){ for(const c of comb){ newv.push(v+c); } }
+        variants=newv; i++; continue;
+      }
+    }
+
+    const romas = map[ch] || [];
+    const nextVars=[];
+    for(const v of variants){ for(const r of romas){ nextVars.push(v+r); } }
+    variants=nextVars;
+  }
+  return Array.from(new Set(variants));
+}
+
+/* =========================
+   ゲーム本体
+   ========================= */
+let answers=[], lastIndex=-1, score=0, time=60, timer=null, running=false;
+const timebar=document.getElementById("timebar");
+const scoreBox=document.getElementById("score");
+const kanaBox=document.getElementById("kana");
+const kanjiBox=document.getElementById("kanji");
+const romajiBox=document.getElementById("romaji");
+const input=document.getElementById("input");
+const status=document.getElementById("status");
+const startBtn=document.getElementById("start");
+const stage=document.getElementById("stage");
+
+function pick(){
+  let i;
+  do{ i=Math.floor(Math.random()*PROBLEMS.length); }
+  while(i===lastIndex && PROBLEMS.length>1);
+  lastIndex=i; return PROBLEMS[i];
+}
+function load(){
+  const p=pick();
+  answers=buildRomajiVariants(p.kana);
+  kanaBox.textContent=p.kana;
+  kanjiBox.textContent=p.kanji;
+  romajiBox.textContent=answers[0];
+  input.value=""; status.textContent="";
+}
+function start(){
+  score=0; time=60; running=true;
+  scoreBox.textContent="SCORE: 0";
+  timebar.style.width="100%";
+  input.disabled=false; input.focus();
+  load();
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    time--; timebar.style.width=(time/60*100)+"%";
+    if(time<=0){ end(); }
+  },1000);
+}
+function end(){
+  running=false; clearInterval(timer); input.disabled=true;
+  status.textContent="FINISH! SCORE: "+score; status.className="ok";
+}
+startBtn.addEventListener("click", start);
+
+input.addEventListener("input", ()=>{
+  if(!running) return;
+  const typed=input.value.toLowerCase();
+  const ok=answers.some(a=>typed===a.slice(0, typed.length));
+  if(ok){
+    status.textContent=""; status.className="";
+    if(answers.some(a=>typed.length===a.length)){
+      score++; scoreBox.textContent="SCORE: "+score; load();
+    }
+  }else{
+    input.value=typed.slice(0,-1);
+    const pos=input.value.length;
+    const next=answers[0][pos];
+    status.textContent=`❌ 次は「${next}」`; status.className="wrong";
+    stage.classList.remove("flash"); void stage.offsetWidth; stage.classList.add("flash");
+  }
+});
+</script>
+</body>
+</html>
